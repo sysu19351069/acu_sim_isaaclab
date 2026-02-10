@@ -1285,3 +1285,66 @@ H12_CFG_WITH_INSPIRE_HAND = ArticulationCfg(
 
     },
 )
+
+# 针灸机器人配置（8 DOF 串联机构，其中第7关节为传动关节，其余为旋转关节）
+ACUPUNCTURE_ROBOT_CFG = ArticulationCfg(
+    spawn=sim_utils.UsdFileCfg(
+        usd_path=f"{project_root}/assets/robots/acupuncture_robot/acu.usd",
+        activate_contact_sensors=True,
+        rigid_props=sim_utils.RigidBodyPropertiesCfg(
+            disable_gravity=False,
+            retain_accelerations=True,
+            linear_damping=0.0,
+            angular_damping=0.0,
+            max_linear_velocity=1000.0,
+            max_angular_velocity=1000.0,
+            max_depenetration_velocity=1.0,
+        ),
+        articulation_props=sim_utils.ArticulationRootPropertiesCfg(
+            enabled_self_collisions=False,
+            solver_position_iteration_count=8,
+            solver_velocity_iteration_count=4,
+        ),
+    ),
+    init_state=ArticulationCfg.InitialStateCfg(
+        # 根据实际 URDF 中 base/link 的摆放需要后续再微调
+        pos=(0.0, 0.0, 0.0),
+        # 这里统一初始化为 0，后续可以根据关节名单独设置默认姿态
+        joint_pos={".*": 0.0},
+        joint_vel={".*": 0.0},
+    ),
+    soft_joint_pos_limit_factor=0.9,
+    actuators={
+        # 1-6,8 号关节：普通旋转关节，刚度/阻尼较大以保证针尖控制稳定
+        "acu_rot_joints": ImplicitActuatorCfg(
+            joint_names_expr=[
+                "joint0", "joint1", "joint2", "joint3", "joint4", "joint5", "joint7",
+                # 如果实际 URDF 中名称不同，可在这里改成相应名字或用正则匹配
+            ],
+            effort_limit=None,
+            velocity_limit=None,
+            stiffness={
+                ".*": 3000.0,   # 旋转关节刚度 kp
+            },
+            damping={
+                ".*": 200.0,     # 旋转关节阻尼 kd
+            },
+            armature=None,
+        ),
+        # 第 7 号关节：传动关节，刚度/阻尼更大，尽量减少回差
+        "acu_drive_joint": ImplicitActuatorCfg(
+            joint_names_expr=[
+                "joint6",   # 传动关节名称，需与 URDF 中保持一致
+            ],
+            effort_limit=None,
+            velocity_limit=None,
+            stiffness={
+                ".*": 2000.0,   # 传动关节刚度更大
+            },
+            damping={
+                ".*": 100.0,     # 传动关节阻尼更大
+            },
+            armature=None,
+        ),
+    },
+)

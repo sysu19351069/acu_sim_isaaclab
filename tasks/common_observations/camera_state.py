@@ -37,6 +37,7 @@ _camera_cache = {
     'last_scene_id': None,
     'frame_step': 0,
     'write_interval_steps': 2,
+    'last_printed_available': None,
 }
 
 
@@ -136,27 +137,44 @@ def get_camera_image(
     
     # if no camera with the specified name is found, try other common camera names
     if not images:
-
         available_cameras = _camera_cache['available_cameras']
         if available_cameras:
-            print(f"[camera_state] No standard cameras found. Available cameras: {available_cameras}")
-            
-            # if there are available cameras, use the first three as head, left, right
-            for i, camera_name in enumerate(available_cameras[:3]):
-                camera_image = env.scene[camera_name].data.output["rgb"][0]
-                
-               
-                if camera_image.device.type == 'cpu':
-                    numpy_image = camera_image.numpy()
-                else:
-                    numpy_image = camera_image.cpu().numpy()
-                
-                if i == 0:
-                    images["head"] = numpy_image
-                elif i == 1:
-                    images["left"] = numpy_image
-                elif i == 2:
-                    images["right"] = numpy_image
+            # 针对针灸场景的常见命名：world_camera / hand_eye_camera
+            if "world_camera" in available_cameras:
+                try:
+                    cam = env.scene["world_camera"].data.output["rgb"][0]
+                    images["head"] = cam.cpu().numpy() if cam.device.type != 'cpu' else cam.numpy()
+                except Exception:
+                    pass
+            if "hand_eye_camera" in available_cameras:
+                try:
+                    cam = env.scene["hand_eye_camera"].data.output["rgb"][0]
+                    # 默认把手眼相机映射为 right
+                    images["right"] = cam.cpu().numpy() if cam.device.type != 'cpu' else cam.numpy()
+                except Exception:
+                    pass
+
+            # 如果仍然为空，再走原来的兜底逻辑
+            if not images:
+                # 避免每步刷屏：仅在首次或相机集合变化时打印
+                if _camera_cache.get('last_printed_available') != tuple(available_cameras):
+                    print(f"[camera_state] No standard cameras found. Available cameras: {available_cameras}")
+                    _camera_cache['last_printed_available'] = tuple(available_cameras)
+
+                # if there are available cameras, use the first three as head, left, right
+                for i, camera_name in enumerate(available_cameras[:3]):
+                    camera_image = env.scene[camera_name].data.output["rgb"][0]
+                    if camera_image.device.type == 'cpu':
+                        numpy_image = camera_image.numpy()
+                    else:
+                        numpy_image = camera_image.cpu().numpy()
+
+                    if i == 0:
+                        images["head"] = numpy_image
+                    elif i == 1:
+                        images["left"] = numpy_image
+                    elif i == 2:
+                        images["right"] = numpy_image
     
 
     if images and _camera_cache['frame_step'] == 0:

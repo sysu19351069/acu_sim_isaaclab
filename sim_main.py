@@ -1,4 +1,3 @@
-
 # Copyright (c) 2025, Unitree Robotics Co., Ltd. All Rights Reserved.
 # License: Apache License, Version 2.0  
 #!/usr/bin/env python3
@@ -19,6 +18,7 @@ from pathlib import Path
 
 # Isaac Lab AppLauncher
 from isaaclab.app import AppLauncher
+# from iassclab.app import SimulationApp
 
 from image_server.image_server import ImageServer
 from dds.dds_create import create_dds_objects,create_dds_objects_replay
@@ -78,6 +78,17 @@ parser.add_argument("--camera_exclude", type=str, default="world_camera", help="
 
 parser.add_argument("--env_reward_interval", type=int, default=5, help="environment reward compute interval (steps)")
 parser.add_argument("--seed", type=int, default=42, help="environment seed")
+
+# scale fix for acupuncture OR scene assets (organs.usd) that may be authored at huge scale
+parser.add_argument(
+    "--or_scene_scale",
+    type=float,
+    default=1.0,
+    help=(
+        "Scale factor applied to /World/envs/env_0/OR_Scene after env creation. "
+        "Use 0.001 to shrink huge organs.usd scenes; keep 1.0 to disable."
+    ),
+)
 
 # add AppLauncher parameters
 AppLauncher.add_app_launcher_args(parser)
@@ -351,6 +362,103 @@ def main():
             exposure=0.8,
             focus_distance=1.2
         )
+
+    # --- Apply OR_Scene scale (for huge organs.usd etc.) ---
+    # 说明：必须在 env 创建完成后、仿真运行前对 USD prim 做变换。
+    try:
+        scale = float(getattr(args_cli, "or_scene_scale", 1.0))
+        if abs(scale - 1.0) > 1e-9:
+            import omni.usd
+            from pxr import Usd, UsdGeom
+
+            stage = omni.usd.get_context().get_stage()
+            try:
+                mpu = UsdGeom.GetStageMetersPerUnit(stage)
+                print(f"[scale] Stage metersPerUnit = {mpu}")
+            except Exception:
+                pass
+
+            or_prim_path = "/World/envs/env_0/OR_Scene"
+            or_prim = stage.GetPrimAtPath(or_prim_path)
+            if not or_prim or not or_prim.IsValid():
+                print(f"[scale] OR_Scene prim not found: {or_prim_path}")
+            else:
+                # 打印缩放前 AABB（便于确认是否是超大尺度资产）
+                try:
+                    bbox_cache = UsdGeom.BBoxCache(Usd.TimeCode.Default(), [UsdGeom.Tokens.default_])
+                    b = bbox_cache.ComputeWorldBound(or_prim)
+                    r = b.ComputeAlignedRange()
+                    mn = r.GetMin()
+                    mx = r.GetMax()
+                    size = (mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2])
+                    print(f"[scale] OR_Scene AABB(before) min={mn} max={mx} size={size}")
+                except Exception:
+                    pass
+
+                xform = UsdGeom.Xformable(or_prim)
+                ops = xform.GetOrderedXformOps()
+                scale_ops = [op for op in ops if op.GetOpType() == UsdGeom.XformOp.TypeScale]
+                if scale_ops:
+                    scale_op = scale_ops[0]
+                else:
+                    scale_op = xform.AddScaleOp(UsdGeom.XformOp.PrecisionFloat)
+                scale_op.Set((scale, scale, scale))
+                print(f"[scale] Applied OR_Scene scale: {scale}")
+
+                # 打印缩放后 AABB
+                try:
+                    bbox_cache = UsdGeom.BBoxCache(Usd.TimeCode.Default(), [UsdGeom.Tokens.default_])
+                    b = bbox_cache.ComputeWorldBound(or_prim)
+                    r = b.ComputeAlignedRange()
+                    mn = r.GetMin()
+                    mx = r.GetMax()
+                    size = (mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2])
+                    print(f"[scale] OR_Scene AABB(after)  min={mn} max={mx} size={size}")
+                except Exception:
+                    pass
+
+
+            or_prim_path = "/World/envs/env_0/Patient"
+            or_prim = stage.GetPrimAtPath(or_prim_path)
+            if not or_prim or not or_prim.IsValid():
+                print(f"[scale] OR_Scene prim not found: {or_prim_path}")
+            else:
+                # 打印缩放前 AABB（便于确认是否是超大尺度资产）
+                try:
+                    bbox_cache = UsdGeom.BBoxCache(Usd.TimeCode.Default(), [UsdGeom.Tokens.default_])
+                    b = bbox_cache.ComputeWorldBound(or_prim)
+                    r = b.ComputeAlignedRange()
+                    mn = r.GetMin()
+                    mx = r.GetMax()
+                    size = (mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2])
+                    print(f"[scale] OR_Scene AABB(before) min={mn} max={mx} size={size}")
+                except Exception:
+                    pass
+
+                xform = UsdGeom.Xformable(or_prim)
+                ops = xform.GetOrderedXformOps()
+                scale_ops = [op for op in ops if op.GetOpType() == UsdGeom.XformOp.TypeScale]
+                if scale_ops:
+                    scale_op = scale_ops[0]
+                else:
+                    scale_op = xform.AddScaleOp(UsdGeom.XformOp.PrecisionFloat)
+                scale_op.Set((scale, scale, scale))
+                print(f"[scale] Applied OR_Scene scale: {scale}")
+
+                # 打印缩放后 AABB
+                try:
+                    bbox_cache = UsdGeom.BBoxCache(Usd.TimeCode.Default(), [UsdGeom.Tokens.default_])
+                    b = bbox_cache.ComputeWorldBound(or_prim)
+                    r = b.ComputeAlignedRange()
+                    mn = r.GetMin()
+                    mx = r.GetMax()
+                    size = (mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2])
+                    print(f"[scale] OR_Scene AABB(after)  min={mn} max={mx} size={size}")
+                except Exception:
+                    pass
+    except Exception as e:
+        print(f"[scale] failed to apply OR_Scene scale: {e}")
+
     env.sim.reset()
     env.reset()
     
@@ -458,6 +566,7 @@ def main():
                 if not args_cli.replay_data:
                     try:
                         env_state = env.scene.get_state()
+                        # print(env.scene.sensors['contact_sensor'].data)
                         env_state_json =  sim_state_to_json(env_state)
                         sim_state = {"init_state":env_state_json,"task_name":args_cli.task}
                     except Exception as e:

@@ -11,6 +11,12 @@ def create_dds_objects(args_cli,env):
         dds_manager.register_object("g129", g1_robot)
         publish_names.append("g129")
         subscribe_names.append("g129")
+    elif args_cli.robot_type == "acu8":
+        from dds.acu_robot_dds import AcuRobotDDS
+        acu_robot = AcuRobotDDS()
+        dds_manager.register_object("acu8", acu_robot)
+        publish_names.append("acu8")
+        subscribe_names.append("acu8")
     if args_cli.enable_dex3_dds:
         from dds.dex3_dds import Dex3DDS
         dex3 = Dex3DDS() 
@@ -61,6 +67,12 @@ def create_dds_objects_replay(args_cli,env):
         dds_manager.register_object("g129", g1_robot)
         publish_names.append("g129")
         subscribe_names.append("g129")
+    elif args_cli.robot_type == "acu8":
+        from dds.acu_robot_dds import AcuRobotDDS
+        acu_robot = AcuRobotDDS()
+        dds_manager.register_object("acu8", acu_robot)
+        publish_names.append("acu8")
+        subscribe_names.append("acu8")
     if args_cli.enable_dex3_dds:
         from dds.dex3_dds import Dex3DDS
         dex3 = Dex3DDS() 

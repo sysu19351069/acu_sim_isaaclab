@@ -88,15 +88,23 @@ from isaaclab.utils.dict import print_dict
 
 def main():
     # 检查输入文件路径是否有效
-    urdf_path = "/home/unitree/newDisk/URDF/urdf-to-usd/h1_2_inspire/h1_2.urdf" #args_cli.input
+    # 说明：Isaac Lab 的 URDF 导入器会按照 URDF 中的 mesh 标签加载对应的 STL/DAE 等网格，
+    # 并一并写入生成的 USD 文件中（作为 mesh prim 的几何数据），因此无需单独指定 STL 路径。
+    # 只要 URDF 中的 STL 路径是有效的，转换后的 USD 中就会包含相应的几何形状。
+
+    # 修改为针灸机器人 URDF 路径
+    urdf_path = "/home/shiyanshi/xr_teleoperate/assets/acu/acu.urdf"
     print(urdf_path)
     if not os.path.isabs(urdf_path):
         urdf_path = os.path.abspath(urdf_path)
     if not check_file_path(urdf_path):
         raise ValueError(f"无效的文件路径: {urdf_path}")
-    
-    # 创建输出文件路径
-    dest_path = "/home/unitree/newDisk/URDF/urdf-to-usd/h1_2_inspire/h1_2.urdf.usd"
+
+    # 输出到当前项目下的 assets/robots/acupuncture_robot/acu.usd
+    project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    dest_dir = os.path.join(project_root, "assets", "robots", "acupuncture_robot")
+    os.makedirs(dest_dir, exist_ok=True)
+    dest_path = os.path.join(dest_dir, "acu.usd")
     if not os.path.isabs(dest_path):
         dest_path = os.path.abspath(dest_path)
 

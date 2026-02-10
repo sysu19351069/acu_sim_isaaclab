@@ -3,7 +3,7 @@
 提供可复用的机器人和相机配置
 """
 
-from .robot_configs import RobotBaseCfg, H12RobotPresets, RobotJointTemplates,G1RobotPresets
+from .robot_configs import RobotBaseCfg, H12RobotPresets, RobotJointTemplates,G1RobotPresets,AcuJointTemplates,AcuRobotBaseCfg,AcuRobotPresets
 from .camera_configs import CameraBaseCfg, CameraPresets
 
 __all__ = [
@@ -12,5 +12,8 @@ __all__ = [
     "H12RobotPresets",
     "RobotJointTemplates", 
     "CameraBaseCfg",
-    "CameraPresets"
+    "CameraPresets",
+    "AcuRobotBaseCfg",
+    "AcuRobotPresets",
+    "AcuJointTemplates"
 ] 

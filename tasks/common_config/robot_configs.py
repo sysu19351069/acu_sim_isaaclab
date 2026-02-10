@@ -8,7 +8,7 @@ support different robot variants: with/without waist joint, different finger con
 
 from isaaclab.assets import ArticulationCfg
 from isaaclab.utils import configclass
-from robots.unitree import G129_CFG_WITH_DEX1_BASE_FIX,G129_CFG_WITH_DEX3_BASE_FIX,G129_CFG_WITH_INSPIRE_HAND,G129_CFG_WITH_DEX1_WHOLEBODY,G129_CFG_WITH_DEX3_WHOLEBODY,G129_CFG_WITH_INSPIRE_WHOLEBODY,H12_CFG_WITH_INSPIRE_HAND
+from robots.unitree import G129_CFG_WITH_DEX1_BASE_FIX,G129_CFG_WITH_DEX3_BASE_FIX,G129_CFG_WITH_INSPIRE_HAND,G129_CFG_WITH_DEX1_WHOLEBODY,G129_CFG_WITH_DEX3_WHOLEBODY,G129_CFG_WITH_INSPIRE_WHOLEBODY,H12_CFG_WITH_INSPIRE_HAND,ACUPUNCTURE_ROBOT_CFG
 from typing import Optional, Dict, Tuple, Literal
 
 
@@ -334,4 +334,101 @@ class H12RobotPresets:
             hand_type="inspire",
             base_config=H12_CFG_WITH_INSPIRE_HAND,
             robot_type="h1_2"
+        )
+
+@configclass
+class AcuJointTemplates:
+    """Acupuncture robot joint template collection (8 DoF)
+
+    其中第 7 个关节为传动关节，其余为旋转关节。
+    这里的关节名称需要与你 URDF/USD 中的实际关节名一致，
+    当前先用占位名称 joint1~joint8，后续请按实际名称修改。
+    """
+    # [-0.11073  0.20001  1.28614  0.04793  1.3      1.95704 -0.1      1.05709]
+    # [-0.       0.63453  1.19118 -0.       1.29998  0.      -0.1      0.     ]
+    @classmethod
+    def get_all_joints(cls) -> Dict[str, float]:
+        # return {
+        #     "joint0": 0.0,
+        #     "joint1": 0.0,
+        #     "joint2": 0.0,
+        #     "joint3": 0.0,
+        #     "joint4": 0.0,
+        #     "joint5": 0.0,
+        #     "joint6": 0.0,  # drive joint
+        #     "joint7": 0.0,
+        # }
+        return {
+                "joint0": -0.,
+                "joint1": 0.63453,
+                # "joint1": 0.93453,
+                "joint2": 1.19,
+                "joint3": -0.,
+                "joint4": 1.2998,
+                "joint5": 3.139,
+                "joint6": 0.,  # drive joint
+                "joint7": 0.,
+        }
+
+
+@configclass
+class AcuRobotBaseCfg:
+    """Acupuncture robot base configuration
+
+    针灸 8 自由度串联机器人基础配置封装，便于在不同任务中复用。
+    """
+
+    @classmethod
+    def get_base_config(
+        cls,
+        prim_path: str = "/World/envs/env_.*/Robot",
+        init_pos: Tuple[float, float, float] = (0.0, 0.0, 0.0),
+        init_rot: Tuple[float, float, float, float] = (1.0, 0.0, 0.0, 0.0),
+        base_config: ArticulationCfg = ACUPUNCTURE_ROBOT_CFG,
+        custom_joint_pos: Optional[Dict[str, float]] = None,
+    ) -> ArticulationCfg:
+        """Return base configuration for acupuncture robot.
+
+        Args:
+            prim_path: USD prim path of the robot.
+            init_pos: initial base position.
+            init_rot: initial base rotation (quaternion wxyz).
+            base_config: base ArticulationCfg, default ACUPUNCTURE_ROBOT_CFG.
+            custom_joint_pos: optional override for default joint positions.
+        """
+
+        default_joint_pos = AcuJointTemplates.get_all_joints()
+
+        if custom_joint_pos:
+            joint_pos = {**default_joint_pos, **custom_joint_pos}
+        else:
+            joint_pos = default_joint_pos
+
+        return base_config.replace(
+            prim_path=prim_path,
+            init_state=ArticulationCfg.InitialStateCfg(
+                pos=init_pos,
+                rot=init_rot,
+                joint_pos=joint_pos,
+                joint_vel={".*": 0.0},
+            ),
+        )
+
+
+@configclass
+class AcuRobotPresets:
+    """Acupuncture robot preset configuration collection
+
+    提供针灸机器人在不同任务中的常用预设，目前提供一个基础关节空间控制预设。
+    """
+
+    @classmethod
+    def acu_8dof_base(cls,
+        init_pos: Tuple[float, float, float] = (0.0, 0.0, 0.0),
+        init_rot: Tuple[float, float, float, float] = (1.0, 0.0, 0.0, 0.0),
+    ) -> ArticulationCfg:
+        """Basic 8-DoF acupuncture robot preset for clinical scene / joint control tasks."""
+        return AcuRobotBaseCfg.get_base_config(
+            init_pos=init_pos,
+            init_rot=init_rot,
         )
